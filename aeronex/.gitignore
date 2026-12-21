@@ -8,3 +8,4 @@ data/raw
 next-env.d.ts
 *.tsbuildinfo
 test-results
+public/vendor/

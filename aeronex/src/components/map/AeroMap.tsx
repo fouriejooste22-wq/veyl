@@ -105,6 +105,8 @@ function routeFC(points: RoutePoint[] | null | undefined) {
   };
 }
 
+const WORKER_URL = "/vendor/maplibre-gl-worker.mjs";
+
 export function AeroMap({ route, alternate, layers = DEFAULT_LAYERS, windFl = 350, aircraft, basemap = "aeronex", className, fitKey, center, zoom, onStatus, interactive = true }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MlMap | null>(null);
@@ -121,6 +123,7 @@ export function AeroMap({ route, alternate, layers = DEFAULT_LAYERS, windFl = 35
     (async () => {
       const ml = await import("maplibre-gl");
       if (disposed || !ref.current) return;
+      if (ml.getWorkerUrl?.() !== WORKER_URL) ml.setWorkerUrl(WORKER_URL); // served from public/vendor (see scripts/copy-maplibre-worker.mjs)
       map = new ml.Map({
         container: ref.current, style: basemap === "openfreemap" ? OFM_STYLE : BASE_STYLE,
         center: center ?? [20, 10], zoom: zoom ?? 1.6, attributionControl: { compact: true }, interactive, dragRotate: false, pitchWithRotate: false,
@@ -261,7 +264,13 @@ export function AeroMap({ route, alternate, layers = DEFAULT_LAYERS, windFl = 35
     } catch (e) { emit({ errors: [...status.current.errors, `Radar unavailable: ${(e as Error).message}`] }); }
   }
 
-  return <div ref={ref} className={className ?? "h-[600px] w-full"} />;
+  // MapLibre's own (unlayered) CSS sets position:relative on the map element, which overrides
+  // Tailwind's layered utilities — so size the wrapper and pin the map element with inline styles.
+  return (
+    <div className={className ?? "h-[600px] w-full"} style={{ position: className?.includes("absolute") ? "absolute" : "relative" }}>
+      <div ref={ref} style={{ position: "absolute", inset: 0, borderRadius: "inherit" }} />
+    </div>
+  );
 }
 
 function installOverlays(map: MlMap) {

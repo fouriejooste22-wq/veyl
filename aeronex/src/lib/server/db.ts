@@ -4,14 +4,14 @@ import path from "node:path";
 import fs from "node:fs";
 import { NAV_SCHEMA, USER_SCHEMA } from "./schema";
 
-const DATA_DIR = process.env.AERONEX_DATA_DIR || path.join(process.cwd(), "data");
+const DATA_DIR = process.env.AERONEX_DATA_DIR || path.join(/* turbopackIgnore: true */ process.cwd(), "data");
 
 type G = typeof globalThis & { __aeronexNav?: Database.Database; __aeronexUser?: Database.Database };
 const g = globalThis as G;
 
 function open(file: string, schema: string): Database.Database {
   fs.mkdirSync(DATA_DIR, { recursive: true });
-  const db = new Database(path.join(DATA_DIR, file));
+  const db = new Database(path.join(/* turbopackIgnore: true */ DATA_DIR, file));
   db.pragma("journal_mode = WAL");
   db.pragma("foreign_keys = ON");
   db.exec(schema);

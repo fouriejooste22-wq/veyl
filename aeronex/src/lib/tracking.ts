@@ -6,7 +6,7 @@ export interface Telemetry {
 }
 
 export interface ManualFix {
-  /** index of last passed waypoint in the plan's route points */
+  /** index of the last passed row in the plan's navlog (profile.navlog) */
   passedIndex: number;
   /** time over that waypoint, ISO */
   at: string;

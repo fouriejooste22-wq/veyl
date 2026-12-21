@@ -8,7 +8,7 @@ import type { AircraftProfile } from "@/lib/aircraft/types";
 import type { UserSettings } from "@/lib/settings";
 import type { PlanRecordDTO } from "@/lib/dto";
 import { simbriefDispatchUrl } from "@/lib/sim/simbrief";
-import { Panel, Stat, Badge, Notice, Field, Spinner, DataStamp, fmtDur, fmtNum, fmtUtc, fmtDeg, cx } from "../ui";
+import { Panel, Stat, Badge, Notice, Field, Spinner, DataStamp, fmtDur, fmtNum, fmtUtc, fmtDeg, cx, TimeField } from "../ui";
 import { AirportField } from "./AirportField";
 import { Navlog } from "./Navlog";
 import { FuelTable } from "./FuelTable";
@@ -178,7 +178,7 @@ export function PlannerView() {
               </select>
             </Field>
             <Field label="Date (UTC)"><input type="date" className="input-mono" value={depDate} onChange={(e) => setDep(e.target.value, depTime)} /></Field>
-            <Field label="Off-block (UTC)"><input type="time" className="input-mono" value={depTime} onChange={(e) => setDep(depDate, e.target.value)} /></Field>
+            <Field label="Off-block (UTC, HHMM)"><TimeField value={depTime} onChange={(t) => setDep(depDate, t)} /></Field>
           </div>
           {aircraft?.specs.maxAltitudeFt.value != null && input.cruiseFl * 100 > aircraft.specs.maxAltitudeFt.value && <Notice kind="warn" className="mt-3">FL{input.cruiseFl} exceeds the {aircraft.name} maximum altitude ({fmtNum(aircraft.specs.maxAltitudeFt.value)} ft).</Notice>}
         </Panel>

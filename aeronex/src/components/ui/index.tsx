@@ -1,7 +1,7 @@
 "use client";
 import { clsx } from "clsx";
 import { AlertTriangle, Info, Loader2, XCircle, CheckCircle2 } from "lucide-react";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 export const cx = clsx;
 
@@ -127,3 +127,17 @@ export const fmtDur = (min: number | null | undefined) => {
 export const fmtNum = (v: number | null | undefined, d = 0) => (v == null || !Number.isFinite(v) ? "—" : v.toLocaleString("en-US", { maximumFractionDigits: d, minimumFractionDigits: d }));
 export const fmtDeg = (v: number | null | undefined) => (v == null || !Number.isFinite(v) ? "—" : String(Math.round(((v % 360) + 360) % 360) || 360).padStart(3, "0"));
 export const ageMin = (iso: string | null | undefined) => (iso ? Math.round((Date.now() - new Date(iso).getTime()) / 60000) : null);
+
+/** Parse "1214", "12:14" or "12.14" into "12:14" (24 h); null if invalid. */
+export function parseHhmm(v: string): string | null {
+  const m = /^\s*([01]?\d|2[0-3])[:.h]?([0-5]\d)\s*z?\s*$/i.exec(v);
+  return m ? `${m[1].padStart(2, "0")}:${m[2]}` : null;
+}
+
+/** 24-hour UTC time entry (HHMM). Commits only valid times; shows invalid input in red. */
+export function TimeField({ value, onChange }: { value: string; onChange: (hhmm: string) => void }) {
+  const [draft, setDraft] = useState(value.replace(":", ""));
+  useEffect(() => { setDraft((d) => (parseHhmm(d) === value ? d : value.replace(":", ""))); }, [value]);
+  const ok = parseHhmm(draft) != null;
+  return <input className={cx("input-mono", !ok && "border-bad")} inputMode="numeric" maxLength={5} value={draft} onChange={(e) => { setDraft(e.target.value); const v = parseHhmm(e.target.value); if (v) onChange(v); }} />;
+}

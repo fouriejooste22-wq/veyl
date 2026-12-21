@@ -11,7 +11,10 @@
     "test": "vitest run",
     "data:ourairports": "tsx scripts/build-ourairports.ts",
     "data:xplane": "tsx scripts/import-xplane-navdata.ts",
-    "setup": "npm run data:ourairports"
+    "setup": "npm run data:ourairports",
+    "postinstall": "node scripts/copy-maplibre-worker.mjs",
+    "predev": "node scripts/copy-maplibre-worker.mjs",
+    "prebuild": "node scripts/copy-maplibre-worker.mjs"
   },
   "dependencies": {
     "@photostructure/tz-lookup": "^11.8.0",

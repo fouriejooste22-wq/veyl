@@ -17,8 +17,9 @@ export const POST = handler(async (req: Request) => {
   const ac = getAircraft(u.id, input.aircraftId);
   if (!ac) throw new HttpError(400, "Select an aircraft profile.");
   let res = result ?? null;
-  if (!res) { try { res = await computePlan(input, ac); } catch { res = null; } }
+  let computeError: string | null = null;
+  if (!res) { try { res = await computePlan(input, ac); } catch (e) { res = null; computeError = (e as Error).message; } }
   const rec = savePlan(u.id, input, res);
   if (activate !== false) saveSettings(u.id, { activePlanId: rec.id });
-  return { plan: rec };
+  return { plan: rec, computeError };
 });
