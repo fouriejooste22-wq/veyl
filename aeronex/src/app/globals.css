@@ -1,0 +1,62 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #e6eef8;
+  --color-ink-2: #9db0c8;
+  --color-ink-3: #62758f;
+  --color-bg: #060b14;
+  --color-bg-2: #0a1220;
+  --color-panel: #0d1728;
+  --color-panel-2: #111e33;
+  --color-line: #1c2b44;
+  --color-line-2: #26395a;
+  --color-cyan: #22d3ee;
+  --color-sky: #38bdf8;
+  --color-accent: #3b9eff;
+  --color-magenta: #e879f9;
+  --color-good: #34d399;
+  --color-warn: #fbbf24;
+  --color-bad: #f87171;
+  --color-vfr: #34d399;
+  --color-mvfr: #60a5fa;
+  --color-ifr: #f87171;
+  --color-lifr: #e879f9;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace;
+}
+
+:root { color-scheme: dark; }
+html, body { background: var(--color-bg); color: var(--color-ink); }
+body { font-family: var(--font-sans); font-size: 13.5px; -webkit-font-smoothing: antialiased; }
+* { scrollbar-width: thin; scrollbar-color: #26395a transparent; }
+::selection { background: #22d3ee44; }
+
+@utility panel { @apply rounded-xl border border-line bg-panel/90 shadow-[0_1px_0_0_#ffffff08_inset,0_8px_24px_-12px_#000c]; }
+@utility panel-h { @apply flex items-center justify-between gap-3 border-b border-line px-4 py-2.5; }
+@utility panel-t { @apply text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-2; }
+@utility label { @apply mb-1 block text-[10.5px] font-semibold uppercase tracking-[0.12em] text-ink-3; }
+@utility input { @apply w-full rounded-md border border-line-2 bg-bg-2 px-2.5 py-1.5 text-[13px] text-ink outline-none transition placeholder:text-ink-3 focus:border-cyan/70 focus:ring-2 focus:ring-cyan/15 disabled:opacity-50; }
+@utility input-mono { @apply input font-mono uppercase tracking-wide; }
+@utility btn { @apply inline-flex items-center justify-center gap-1.5 rounded-md border border-line-2 bg-panel-2 px-3 py-1.5 text-[12.5px] font-medium text-ink transition hover:border-cyan/50 hover:bg-[#15243d] disabled:cursor-not-allowed disabled:opacity-45; }
+@utility btn-primary { @apply btn border-cyan/60 bg-cyan/15 text-cyan hover:bg-cyan/25; }
+@utility btn-danger { @apply btn border-bad/40 text-bad hover:border-bad/70 hover:bg-bad/10; }
+@utility btn-ghost { @apply inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[12.5px] text-ink-2 transition hover:bg-white/5 hover:text-ink; }
+@utility chip { @apply inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[10.5px] font-semibold uppercase tracking-wider; }
+@utility mono { @apply font-mono tabular-nums; }
+@utility tbl { @apply w-full border-collapse text-[12.5px]; & th { @apply sticky top-0 z-[1] border-b border-line-2 bg-panel-2 px-2 py-1.5 text-left text-[10px] font-semibold uppercase tracking-[0.1em] text-ink-3;  } & td { @apply border-b border-line/70 px-2 py-1.5 align-top;  } & tbody tr:hover td { @apply bg-white/[0.025];  } }
+@utility kv { @apply grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-[12.5px]; & dt { @apply text-ink-3;  } & dd { @apply mono text-right text-ink;  } }
+
+.maplibregl-popup-content { background: #0d1728 !important; color: #e6eef8; border: 1px solid #26395a; border-radius: 10px !important; padding: 10px 12px !important; box-shadow: 0 10px 30px #000a !important; font-size: 12px; }
+.maplibregl-popup-tip { border-top-color: #26395a !important; border-bottom-color: #26395a !important; }
+.maplibregl-popup-close-button { color: #9db0c8; font-size: 16px; right: 4px; }
+.maplibregl-ctrl-group { background: #0d1728 !important; border: 1px solid #26395a; }
+.maplibregl-ctrl-group button + button { border-top-color: #26395a !important; }
+.maplibregl-ctrl-group button .maplibregl-ctrl-icon { filter: invert(0.85); }
+.maplibregl-ctrl-attrib { background: #060b14cc !important; color: #62758f !important; font-size: 10px; }
+.maplibregl-ctrl-attrib a { color: #9db0c8 !important; }
+
+@media print {
+  body { background: #fff !important; color: #000 !important; }
+  .no-print { display: none !important; }
+  .print-sheet { box-shadow: none !important; border: 0 !important; margin: 0 !important; max-width: none !important; }
+}

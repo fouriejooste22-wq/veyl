@@ -1,0 +1,11 @@
+node_modules
+.next
+data/*.db
+data/*.db-*
+data/raw
+.env
+.env.local
+next-env.d.ts
+*.tsbuildinfo
+test-results
+public/vendor/
