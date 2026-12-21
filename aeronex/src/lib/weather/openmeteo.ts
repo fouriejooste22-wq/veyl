@@ -14,25 +14,60 @@ const BASE = key ? "https://customer-api.open-meteo.com/v1/forecast" : "https://
 
 interface OmLocation { latitude: number; longitude: number; hourly: Record<string, (number | null)[]> & { time: string[] }; }
 
+/** Locations are snapped to a 0.25° grid (≈ the models' resolution) so nearby requests share cache. */
+const snap = (v: number) => Math.round(v * 4) / 4;
+const LOC_TTL = 30 * 60_000;
+type G = typeof globalThis & { __omLoc?: Map<string, { at: number; loc: OmLocation }> };
+const locCache = ((globalThis as G).__omLoc ??= new Map());
+
+async function fetchChunk(chunk: { lat: number; lon: number }[], vars: string): Promise<OmLocation[]> {
+  const lat = chunk.map((p) => p.lat.toFixed(2)).join(",");
+  const lon = chunk.map((p) => p.lon.toFixed(2)).join(",");
+  const url = `${BASE}?latitude=${lat}&longitude=${lon}&hourly=${vars}&wind_speed_unit=kn&timezone=GMT&past_days=1&forecast_days=7${key ? `&apikey=${key}` : ""}`;
+  try {
+    const res = await fetchJson<OmLocation | OmLocation[]>(url, { timeoutMs: 20000 });
+    return Array.isArray(res) ? res : [res];
+  } catch (e) {
+    const m = (e as Error).message;
+    if (/HTTP 429/.test(m)) throw new Error(`Open-Meteo rate limit reached (${m.split(": ").slice(1).join(": ") || "free tier is shared per IP address"}). Try again later, or set OPEN_METEO_API_KEY.`);
+    throw e;
+  }
+}
+
+/**
+ * Hourly pressure-level data (past day + 7 days) for each point. Each 0.25° location is cached
+ * for 30 min and only missing locations are requested; on provider failure, expired copies are
+ * reused (callers expose staleness through the request-level cache).
+ */
 async function fetchLevels(points: { lat: number; lon: number }[], levels: number[]): Promise<OmLocation[]> {
   const vars = levels.flatMap((l) => [`wind_speed_${l}hPa`, `wind_direction_${l}hPa`, `temperature_${l}hPa`]).join(",");
-  const out: OmLocation[] = [];
-  for (let i = 0; i < points.length; i += 60) {
-    const chunk = points.slice(i, i + 60);
-    const lat = chunk.map((p) => p.lat.toFixed(2)).join(",");
-    const lon = chunk.map((p) => p.lon.toFixed(2)).join(",");
-    const url = `${BASE}?latitude=${lat}&longitude=${lon}&hourly=${vars}&wind_speed_unit=kn&timezone=GMT&past_days=1&forecast_days=7${key ? `&apikey=${key}` : ""}`;
-    const res = await fetchJson<OmLocation | OmLocation[]>(url, { timeoutMs: 20000 });
-    out.push(...(Array.isArray(res) ? res : [res]));
+  const keyOf = (p: { lat: number; lon: number }) => `${snap(p.lat)},${snap(p.lon)}|${vars}`;
+  const now = Date.now();
+  const missing = new Map<string, { lat: number; lon: number }>();
+  for (const p of points) {
+    const k = keyOf(p);
+    const hit = locCache.get(k);
+    if (!hit || now - hit.at > LOC_TTL) missing.set(k, { lat: snap(p.lat), lon: snap(p.lon) });
   }
-  return out;
+  const todo = [...missing.entries()];
+  try {
+    for (let i = 0; i < todo.length; i += 50) {
+      const chunk = todo.slice(i, i + 50);
+      const locs = await fetchChunk(chunk.map(([, p]) => p), vars);
+      chunk.forEach(([k], j) => locCache.set(k, { at: Date.now(), loc: locs[j] }));
+    }
+  } catch (e) {
+    if (todo.some(([k]) => !locCache.has(k))) throw e; // nothing usable for some points
+  }
+  if (locCache.size > 20000) for (const [k, v] of locCache) if (now - v.at > LOC_TTL) locCache.delete(k);
+  return points.map((p) => locCache.get(keyOf(p))!.loc);
 }
 
 /** Wind/temperature at a pressure altitude for each point at its own time (e.g. ETA over the point). */
 export async function upperWindsAt(points: { lat: number; lon: number; time: Date }[], altFt: number) {
   const { upper, lower, w } = bracketLevels(altFt);
   const levels = [...new Set([upper, lower])];
-  const k = `om:${altFt}:${points.map((p) => `${p.lat.toFixed(1)},${p.lon.toFixed(1)},${Math.floor(p.time.getTime() / 3600e3)}`).join(";")}`;
+  const k = `om:${altFt}:${points.map((p) => `${snap(p.lat)},${snap(p.lon)},${Math.floor(p.time.getTime() / 3600e3)}`).join(";")}`;
   return cached(k, 30 * 60_000, async () => {
     const locs = await fetchLevels(points, levels);
     return points.map((p, i): UpperWindPoint => {

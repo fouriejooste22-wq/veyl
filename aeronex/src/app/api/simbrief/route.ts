@@ -19,7 +19,11 @@ export const POST = handler(async (req: Request) => {
     ofp = (await cached(`sb:${q}`, 60_000, () => fetchJson<Record<string, unknown>>(`https://www.simbrief.com/api/xml.fetcher.php?${q}&json=1`, { timeoutMs: 20000 }))).value;
   } catch (e) {
     const m = (e as Error).message;
-    throw new HttpError(502, /HTTP 400/.test(m) ? "SimBrief returned no flight plan for this user (check the username / generate an OFP first)." : `SimBrief unavailable: ${m}`);
+    if (/HTTP 400/.test(m)) {
+      const status = /HTTP 400: (.+)$/.exec(m)?.[1] ?? "";
+      throw new HttpError(404, `SimBrief returned no flight plan for this user${status ? ` (${status})` : ""} — check the username and that an OFP has been generated.`);
+    }
+    throw new HttpError(502, `SimBrief unavailable: ${m}`);
   }
   const fetchStatus = (ofp.fetch as { status?: string } | undefined)?.status;
   if (fetchStatus && fetchStatus !== "Success") throw new HttpError(404, `SimBrief: ${fetchStatus}`);

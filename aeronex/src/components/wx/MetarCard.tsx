@@ -25,7 +25,7 @@ export function MetarCard({ m, label, compact = false }: { m: Metar; label?: str
       <div className="mono mt-2 break-words rounded bg-black/30 px-2 py-1.5 text-[12px] leading-relaxed text-ink">{m.raw}</div>
       <div className={cx("mt-2 grid gap-x-4 gap-y-1 text-[12px]", compact ? "grid-cols-3" : "grid-cols-3 sm:grid-cols-6")}>
         <Cell l="Wind" v={windText(m.windDir, m.windKt, m.gustKt)} warn={(m.gustKt ?? 0) >= 25 || (m.windKt ?? 0) >= 25} />
-        <Cell l="Vis" v={m.visibilityM != null ? (m.visibilityM >= 9999 ? "≥10 km" : `${fmtNum(m.visibilityM)} m`) : "—"} warn={(m.visibilityM ?? 9999) < 1500} />
+        <Cell l="Vis" v={m.visibilityM != null ? (m.visibilityM >= 9999 ? "≥10 km" : m.visibilityM >= 5000 ? `${fmtNum(m.visibilityM / 1000, 1)} km` : `${fmtNum(m.visibilityM)} m`) : "—"} warn={(m.visibilityM ?? 9999) < 1500} />
         <Cell l="Ceiling" v={m.ceilingFt != null ? `${fmtNum(m.ceilingFt)} ft` : "None"} warn={(m.ceilingFt ?? 99999) < 1000} />
         <Cell l="Temp/Dew" v={m.tempC != null ? `${m.tempC}/${m.dewpointC ?? "—"} °C` : "—"} warn={spread != null && spread <= 2} />
         <Cell l="QNH" v={m.qnhHpa != null ? `${Math.round(m.qnhHpa)} hPa` : "—"} sub={m.qnhHpa != null ? `${(m.qnhHpa * 0.0295300).toFixed(2)} inHg` : undefined} />
@@ -43,7 +43,7 @@ function Cell({ l, v, sub, warn }: { l: string; v: string; sub?: string; warn?: 
   return (
     <div className="min-w-0">
       <div className="text-[9.5px] font-semibold uppercase tracking-widest text-ink-3">{l}</div>
-      <div className={cx("mono truncate", warn ? "text-warn" : "text-ink")}>{v}</div>
+      <div className={cx("mono break-words", warn ? "text-warn" : "text-ink")}>{v}</div>
       {sub && <div className="mono text-[10px] text-ink-3">{sub}</div>}
     </div>
   );
@@ -68,7 +68,7 @@ export function TafView({ t }: { t: Taf }) {
                   <td className="mono whitespace-nowrap">{fmtUtc(p.from, false)}–{fmtUtc(p.to, false)}</td>
                   <td className="mono">{p.change ?? "BASE"}{p.probability ? ` ${p.probability}%` : ""}</td>
                   <td className="mono">{windText(p.windDir, p.windKt, p.gustKt)}</td>
-                  <td className="mono">{p.visibility ?? "—"}</td>
+                  <td className="mono">{p.visibility != null ? `${p.visibility.replace("+", "")}${p.visibility.endsWith("+") ? "+" : ""} SM` : "—"}</td>
                   <td className="mono">{p.wx ?? ""}</td>
                   <td className="mono">{p.clouds.map((c) => `${c.cover}${c.baseFt != null ? Math.round(c.baseFt / 100).toString().padStart(3, "0") : ""}${c.type ?? ""}`).join(" ")}</td>
                 </tr>

@@ -54,6 +54,11 @@ Tests and type checks: `npm test` and `npm run lint`.
 
 All API keys stay on the server (environment variables); the browser only talks to AERONEX's own `/api` routes (except RainViewer/OpenFreeMap map tiles, which need no key). Responses are cached server-side (METAR 5 min, TAF 10 min, winds 30 min…) and served stale with a warning if a provider is down. When a provider is unreachable, AERONEX says "unavailable" — it never substitutes invented data.
 
+### Networking notes
+
+- **Behind an HTTP(S) proxy:** Node's built-in `fetch` ignores `HTTPS_PROXY` unless you start AERONEX with `NODE_USE_ENV_PROXY=1` (Node ≥ 22.21 / 24).
+- **Open-Meteo rate limits:** the free tier is shared per IP address (≈600 location-requests/min, 10,000/day). AERONEX caches each 0.25° location for 30 min, aligns the map wind grid so panning re-uses the cache, and on HTTP 429 falls back to still air with a visible warning. Shared/cloud IPs may hit the limit sooner — a key removes it.
+
 ## MSFS 2024 workflows
 
 **PC:** export the `.PLN` (Briefing or Planner → Export) and load it in the MSFS World Map, or plan in SimBrief and use *Import SimBrief*. For live tracking, run `bridge/simconnect_bridge.py` on the simulator PC with the bridge token from Settings (reference script — review before use).

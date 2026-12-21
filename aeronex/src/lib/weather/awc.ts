@@ -32,6 +32,23 @@ export function visibilityToMeters(v: string | null): number | null {
   return Math.min(9999, Math.round(sm * 1609.344));
 }
 
+/**
+ * Visibility in metres from the METAR's own visibility group when it is reported in metres
+ * (ICAO format, e.g. "9999", "0800", "CAVOK"). AWC's JSON converts everything to statute
+ * miles capped at "6+", which loses information (9999 = 10 km or more). Returns null for
+ * statute-mile reports so the caller can fall back to AWC's value.
+ */
+export function metarVisibilityMeters(raw: string): number | null {
+  const toks = raw.trim().split(/\s+/);
+  for (const t of toks.slice(2)) {
+    if (/^(RMK|TEMPO|BECMG|NOSIG)$/.test(t)) break;
+    if (t === "CAVOK") return 10000;
+    const m = /^(\d{4})(NDV)?$/.exec(t);
+    if (m) return m[1] === "9999" ? 10000 : Number(m[1]);
+  }
+  return null;
+}
+
 export function ceilingOf(cl: CloudLayer[], vertVisFt?: number | null): number | null {
   const c = cl.filter((x) => ["BKN", "OVC", "OVX"].includes(x.cover) && x.baseFt != null).map((x) => x.baseFt!);
   if (vertVisFt != null) c.push(vertVisFt);
@@ -50,8 +67,8 @@ export function flightCategory(ceilingFt: number | null, visSm: number | null): 
 
 export function normaliseMetar(r: Raw): Metar {
   const cl = clouds(r.clouds);
-  const vis = r.visib == null ? null : String(r.visib);
-  const visM = visibilityToMeters(vis);
+  const vis = r.visib == null || String(r.visib).trim() === "" ? null : String(r.visib);
+  const visM = metarVisibilityMeters(String(r.rawOb ?? "")) ?? visibilityToMeters(vis);
   const ceil = ceilingOf(cl, n(r.vertVis));
   const fc = (["VFR", "MVFR", "IFR", "LIFR"].includes(String(r.fltCat)) ? r.fltCat : flightCategory(ceil, visM != null ? visM / 1609.344 : null)) as Metar["flightCategory"];
   return {
@@ -64,7 +81,7 @@ export function normaliseMetar(r: Raw): Metar {
 export function normaliseTaf(r: Raw): Taf {
   const periods: TafPeriod[] = Array.isArray(r.fcsts) ? (r.fcsts as Raw[]).map((f) => ({
     from: iso(f.timeFrom), to: iso(f.timeTo), change: (f.fcstChange as string) ?? null, probability: n(f.probability),
-    windDir: wdir(f.wdir), windKt: n(f.wspd), gustKt: n(f.wgst), visibility: f.visib == null ? null : String(f.visib), wx: (f.wxString as string) ?? null, clouds: clouds(f.clouds),
+    windDir: wdir(f.wdir), windKt: n(f.wspd), gustKt: n(f.wgst), visibility: f.visib == null || String(f.visib).trim() === "" ? null : String(f.visib), wx: (f.wxString as string) ?? null, clouds: clouds(f.clouds),
   })) : [];
   return { station: String(r.icaoId ?? ""), issued: iso(r.issueTime), validFrom: iso(r.validTimeFrom), validTo: iso(r.validTimeTo), raw: String(r.rawTAF ?? ""), periods };
 }
@@ -115,13 +132,23 @@ export async function getSigmets() {
   });
 }
 
+const SEVERITY = ["NEG", "SMTH", "TRC", "LGT", "LGT-MOD", "MOD", "MOD-SEV", "SEV", "SEV-EXTM", "EXTM"];
+/** Most severe of the reported intensity layers ("" / missing = not reported). */
+export function worstIntensity(...vals: unknown[]): string | null {
+  const v = vals.filter((x): x is string => typeof x === "string" && x.trim() !== "").map((x) => x.trim().toUpperCase());
+  if (!v.length) return null;
+  return v.sort((a, b) => SEVERITY.indexOf(b) - SEVERITY.indexOf(a))[0];
+}
+
 export async function getPireps(bbox?: { south: number; west: number; north: number; east: number }) {
-  const b = bbox ? `&bbox=${[bbox.south, bbox.west, bbox.north, bbox.east].map((x) => x.toFixed(1)).join(",")}` : "";
+  // AWC requires a bbox (or station) for PIREPs; default to the whole world.
+  const bb = bbox ?? { south: -90, west: -180, north: 90, east: 180 };
+  const b = `&bbox=${[bb.south, bb.west, bb.north, bb.east].map((x) => x.toFixed(1)).join(",")}`;
   return cached(`pirep${b}`, 10 * 60_000, async () => {
     const rows = await fetchJson<Raw[]>(`${BASE}/pirep?format=json&age=3${b}`);
     return (Array.isArray(rows) ? rows : []).filter((r) => r.lat != null && r.lon != null).map((r, i): Pirep => {
-      const tb = Array.isArray(r.tbInt1) ? null : (r.tbInt1 as string) ?? null;
-      const ic = (r.icgInt1 as string) ?? null;
+      const tb = worstIntensity(r.tbInt1, r.tbInt2);
+      const ic = worstIntensity(r.icgInt1, r.icgInt2);
       return { id: String(r.pirepId ?? i), observed: iso(r.obsTime), aircraft: (r.acType as string) ?? null, altitudeFt: n(r.fltLvl) != null ? n(r.fltLvl)! * 100 : null,
         lat: Number(r.lat), lon: Number(r.lon), turbulence: tb, icing: ic, raw: String(r.rawOb ?? "") };
     });

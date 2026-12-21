@@ -109,7 +109,10 @@ export function RouteWinds({ result, aircraft, initialFl }: { result: PlanResult
             {jet.length > 0 && <Badge tone="warn">Jet stream core ≥ 80 kt on {jet.length}/{rows.length} samples (max {fmtNum(Math.max(...jet.map((r) => r.w.speedKt)))} kt)</Badge>}
           </div>
           <svg viewBox={`0 0 ${W} ${H}`} className="w-full rounded-lg border border-line bg-bg-2">
-            <line x1={P} x2={W - P} y1={H / 2} y2={H / 2} stroke="#26395a" />
+            <line x1={P} x2={W - P} y1={H / 2} y2={H / 2} stroke="#3b5478" strokeDasharray="3 3" />
+            <text x={4} y={H / 2 + 3} fill="#62758f" fontSize="9" fontFamily="monospace">0</text>
+            <text x={W - P} y={y(span * 0.8) - 4} fill="#34d399" fontSize="9" textAnchor="end">TAILWIND</text>
+            <text x={W - P} y={y(-span * 0.8) + 12} fill="#f87171" fontSize="9" textAnchor="end">HEADWIND</text>
             {[-1, 1].map((s) => <text key={s} x={4} y={y(s * span * 0.8) + 3} fill="#62758f" fontSize="9" fontFamily="monospace">{s > 0 ? "+" : "−"}{Math.round(span * 0.8)}</text>)}
             <path d={rows.map((r, i) => `${i ? "L" : "M"}${x(r.along)},${y(r.tri.alongTrackKt)}`).join(" ")} fill="none" stroke="#22d3ee" strokeWidth="2" />
             <path d={`M${x(rows[0].along)},${H / 2} ${rows.map((r) => `L${x(r.along)},${y(r.tri.alongTrackKt)}`).join(" ")} L${x(rows[rows.length - 1].along)},${H / 2} Z`} fill="#22d3ee" opacity="0.08" />

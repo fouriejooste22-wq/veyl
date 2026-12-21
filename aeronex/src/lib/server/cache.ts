@@ -32,7 +32,13 @@ export async function fetchJson<T>(url: string, init: RequestInit & { timeoutMs?
   try {
     const res = await fetch(url, { ...init, signal: ctl.signal, headers: { "User-Agent": USER_AGENT, Accept: "application/json", ...(init.headers ?? {}) }, cache: "no-store" });
     if (res.status === 204) return [] as unknown as T;
-    if (!res.ok) throw new Error(`${new URL(url).host} responded HTTP ${res.status}`);
+    if (!res.ok) {
+      // Include the provider's short explanation (JSON "reason"/"error" or plain text), never the URL (may carry a key).
+      const body = (await res.text().catch(() => "")).slice(0, 400);
+      let why = "";
+      try { const j = JSON.parse(body); why = String(j.reason ?? j.error ?? j.message ?? j.fetch?.status ?? ""); } catch { why = body.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim(); }
+      throw new Error(`${new URL(url).host} responded HTTP ${res.status}${why ? `: ${why.slice(0, 160)}` : ""}`);
+    }
     const text = await res.text();
     if (!text.trim()) return [] as unknown as T;
     return JSON.parse(text) as T;
