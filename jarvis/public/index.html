@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#050200">
+  <title>J.A.R.V.I.S.</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23050200'/%3E%3Cpath d='M5 8h22L16 27z' fill='none' stroke='%23ff8c14' stroke-width='3'/%3E%3C/svg%3E">
+  <link rel="preload" href="fonts/titillium-web-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-state="boot">
+  <main id="app">
+    <!-- All coordinates are photo pixels (1672 x 941). style.css converts them to % of the photo. -->
+    <div id="stage">
+      <!-- 1. Original photo -->
+      <img id="photo" src="interface.png" width="1672" height="941" alt="J.A.R.V.I.S. dashboard" draggable="false">
+      <div id="dim"></div>
+      <!-- 2. Animation -->
+      <canvas id="fx" aria-hidden="true"></canvas>
+      <!-- 3. Live text -->
+      <div class="p r status" style="--x:1306;--y:34;--w:184;--h:28" role="status"><i></i><span data-bind="status"></span></div>
+      <div class="p c side on" style="--x:22;--y:215;--w:70;--h:27" aria-hidden="true">DASHBOARD</div>
+      <div class="p c side" style="--x:22;--y:309;--w:70;--h:27" aria-hidden="true">GOALS</div>
+      <div class="p c side" style="--x:22;--y:402;--w:70;--h:27" aria-hidden="true">HISTORY</div>
+      <div class="p c clock" style="--x:192;--y:156;--w:390;--h:84" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b></div>
+      <div class="p c date" style="--x:254;--y:243;--w:264;--h:34" data-bind="date"></div>
+      <div class="p c badge" style="--x:568;--y:394;--w:40;--h:38"><b data-bind="badge"></b></div>
+      <div class="p l unread" style="--x:240;--y:450;--w:230;--h:34" data-bind="unread"></div>
+      <div class="p l mail" style="--x:144;--y:501;--w:470;--h:29" data-mail="0"></div>
+      <div class="p l mail" style="--x:144;--y:535;--w:470;--h:29" data-mail="1"></div>
+      <div class="p l mail" style="--x:144;--y:569;--w:470;--h:29" data-mail="2"></div>
+      <div class="p c wicon" style="--x:1072;--y:136;--w:127;--h:110" data-bind="wicon"></div>
+      <div class="p c temp" style="--x:1212;--y:170;--w:160;--h:52" data-bind="temp"></div>
+      <div class="p c cond" style="--x:1206;--y:224;--w:172;--h:36" data-bind="cond"></div>
+      <div class="p l wx" style="--x:1454;--y:171;--w:186;--h:25" data-bind="wind"></div>
+      <div class="p l wx" style="--x:1454;--y:202;--w:186;--h:25" data-bind="humidity"></div>
+      <div class="p l wx" style="--x:1454;--y:234;--w:186;--h:25" data-bind="rain"></div>
+      <div class="p c day" style="--x:1062;--y:283;--w:98;--h:89" data-day="0"></div>
+      <div class="p c day" style="--x:1181;--y:283;--w:98;--h:89" data-day="1"></div>
+      <div class="p c day" style="--x:1295;--y:283;--w:98;--h:89" data-day="2"></div>
+      <div class="p c day" style="--x:1413;--y:283;--w:98;--h:89" data-day="3"></div>
+      <div class="p c day" style="--x:1532;--y:283;--w:98;--h:89" data-day="4"></div>
+      <div class="p c ring" style="--x:1097;--y:449;--w:104;--h:104" data-ring="daily"><svg viewBox="0 0 104 104" aria-hidden="true"><circle cx="52" cy="52" r="43.5"/><circle class="v" cx="52" cy="52" r="43.5" pathLength="100"/></svg><b></b><small>Daily</small></div>
+      <div class="p c ring" style="--x:1284;--y:449;--w:104;--h:104" data-ring="weekly"><svg viewBox="0 0 104 104" aria-hidden="true"><circle cx="52" cy="52" r="43.5"/><circle class="v" cx="52" cy="52" r="43.5" pathLength="100"/></svg><b></b><small>Weekly</small></div>
+      <div class="p c ring" style="--x:1472;--y:449;--w:104;--h:104" data-ring="monthly"><svg viewBox="0 0 104 104" aria-hidden="true"><circle cx="52" cy="52" r="43.5"/><circle class="v" cx="52" cy="52" r="43.5" pathLength="100"/></svg><b></b><small>Monthly</small></div>
+      <div class="p l goal" style="--x:1070;--y:563;--w:350;--h:27" data-goal="0"></div>
+      <div class="p l goal" style="--x:1070;--y:591;--w:350;--h:27" data-goal="1"></div>
+      <div class="p l goal" style="--x:1070;--y:619;--w:350;--h:27" data-goal="2"></div>
+      <div class="p l goal" style="--x:1070;--y:647;--w:350;--h:27" data-goal="3"></div>
+      <div class="p l streak1" style="--x:1544;--y:596;--w:90;--h:33" data-bind="streakN"></div>
+      <div class="p c streak2" style="--x:1490;--y:629;--w:144;--h:28" data-bind="streakT"></div>
+      <div class="p l say" style="--x:218;--y:765;--w:322;--h:86" aria-live="polite"><span class="you" data-bind="you"></span><span class="reply" data-bind="reply"></span></div>
+      <div class="p c speak" style="--x:752;--y:851;--w:166;--h:30" aria-hidden="true" data-bind="speak"></div>
+      <!-- 4. Transparent buttons -->
+      <button class="hit" style="--x:1540;--y:28;--w:56;--h:42" type="button" data-act="menu" aria-label="Menu"></button>
+      <button class="hit" style="--x:1604;--y:28;--w:48;--h:42" type="button" data-act="settings" aria-label="Settings"></button>
+      <button class="hit" style="--x:18;--y:168;--w:78;--h:78" type="button" data-act="home" aria-label="Dashboard"></button>
+      <button class="hit" style="--x:18;--y:262;--w:78;--h:78" type="button" data-act="goals" aria-label="Goals"></button>
+      <button class="hit" style="--x:18;--y:356;--w:78;--h:78" type="button" data-act="history" aria-label="Conversation history"></button>
+      <button class="hit" style="--x:270;--y:609;--w:235;--h:43" type="button" data-act="gmail" aria-label="Open Inbox"></button>
+      <button class="hit" style="--x:146;--y:500;--w:470;--h:31" type="button" data-act="mail" aria-label="Open email" data-i="0" hidden></button>
+      <button class="hit" style="--x:146;--y:534;--w:470;--h:31" type="button" data-act="mail" aria-label="Open email" data-i="1" hidden></button>
+      <button class="hit" style="--x:146;--y:568;--w:470;--h:31" type="button" data-act="mail" aria-label="Open email" data-i="2" hidden></button>
+      <button class="hit" style="--x:1070;--y:563;--w:350;--h:27" type="button" data-act="tick" aria-label="Goal" data-i="0" hidden></button>
+      <button class="hit" style="--x:1070;--y:591;--w:350;--h:27" type="button" data-act="tick" aria-label="Goal" data-i="1" hidden></button>
+      <button class="hit" style="--x:1070;--y:619;--w:350;--h:27" type="button" data-act="tick" aria-label="Goal" data-i="2" hidden></button>
+      <button class="hit" style="--x:1070;--y:647;--w:350;--h:27" type="button" data-act="tick" aria-label="Goal" data-i="3" hidden></button>
+      <button class="hit" style="--x:758;--y:690;--w:158;--h:153" type="button" data-act="mic" aria-label="Tap to speak" data-mic></button>
+      <button class="hit" style="--x:706;--y:845;--w:259;--h:42" type="button" data-act="mic" aria-label="Tap to speak" data-mic tabindex="-1" aria-hidden="true"></button>
+      <button class="hit" style="--x:1348;--y:751;--w:267;--h:34" type="button" data-act="schedule" aria-label="Show my schedule"></button>
+      <button class="hit" style="--x:1348;--y:787;--w:267;--h:34" type="button" data-act="addgoal" aria-label="Add a new goal"></button>
+      <button class="hit" style="--x:1348;--y:824;--w:267;--h:33" type="button" data-act="weather" aria-label="Check the weather"></button>
+      <button class="hit" style="--x:1348;--y:860;--w:267;--h:33" type="button" data-act="gmail" aria-label="Open Gmail"></button>
+      <!-- Controls the photo does not have -->
+      <button class="chip" style="--x:1160;--y:742;--w:134;--h:34" type="button" data-act="mute" aria-pressed="false">Mute voice</button>
+      <button class="chip" style="--x:1160;--y:784;--w:134;--h:34" type="button" data-act="stop" disabled>Stop</button>
+      <form class="ask" style="--x:640;--y:897;--w:392;--h:34"><input name="q" type="text" aria-label="Type a message" placeholder="Type a message" autocomplete="off" maxlength="2000"><button aria-label="Send">&#10148;</button></form>
+      <div id="boot"></div>
+    </div>
+
+    <!-- Portrait screens: the photo is too small to tap, so readable controls fill the space under it -->
+    <section id="dock" aria-label="Controls">
+      <p class="facts"><span data-bind="dockWeather"></span><span data-bind="dockMail"></span></p>
+      <div class="talk"><p class="you" data-bind="you"></p><p class="reply" data-bind="reply"></p></div>
+      <button type="button" class="big" data-act="mic" data-mic><span data-bind="speak"></span></button>
+      <div class="row"><button type="button" data-act="mute" aria-pressed="false">Mute voice</button><button type="button" data-act="stop" disabled>Stop</button></div>
+      <form class="ask"><input name="q" type="text" aria-label="Type a message" placeholder="Type a message" autocomplete="off" maxlength="2000"><button aria-label="Send">&#10148;</button></form>
+      <div class="grid"><button type="button" data-act="goals">Goals</button><button type="button" data-act="schedule">Schedule</button><button type="button" data-act="weather">Weather</button><button type="button" data-act="gmail">Gmail</button><button type="button" data-act="history">History</button><button type="button" data-act="settings">Settings</button></div>
+    </section>
+  </main>
+
+  <section id="approval" class="card" role="alertdialog" aria-labelledby="ap-title" aria-describedby="ap-body" hidden>
+    <h2 id="ap-title"></h2><dl id="ap-body"></dl>
+    <div class="row"><button type="button" class="no" data-act="deny">Deny</button><button type="button" class="yes" data-act="approve">Approve</button></div>
+  </section>
+  <div id="toast" class="card" role="alert" hidden></div>
+  <dialog id="sheet" class="card" aria-labelledby="sheet-title"><header><h2 id="sheet-title"></h2><button type="button" data-act="close" aria-label="Close">&#10005;</button></header><div id="sheet-body"></div></dialog>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
