@@ -24,12 +24,24 @@ While the Google app is in "Testing", Google ends the sign-in after 7 days and y
 - Tap the mic and talk. It sends by itself after about 1.3 seconds of silence. Tap again to send sooner, or to stop a reply. Esc also stops.
 - Sending email, adding calendar events and deleting a goal by voice always wait for **Approve** on screen.
 - Goals tick off per day, week (from Monday) or month, then reset. Delete one-off goals when they are finished. The streak counts days with at least one goal completed.
-- Data is in `data/` (goals, conversation, Google sign-in). It is git-ignored. Do not share it.
+- On your computer, data is in `data/` (goals, conversation, Google sign-in). It is git-ignored. Do not share it.
 - What you say goes to Groq. Replies go to Fish Audio. Emails and events go to Groq only when you ask about them.
 
-## Put it online
+## Put it online and use it on your phone (Netlify)
 
-It needs a host that runs Node, not GitHub Pages. Set `HOST=0.0.0.0`, `PUBLIC_URL=https://your-address`, a `JARVIS_PASSWORD` of 12 or more characters, and `DATA_DIR` on a persistent disk. It refuses to start without the password. Use https: browsers block the microphone otherwise. Add `https://your-address/auth/google/callback` to the Google client's redirect URIs.
+1. Go to [app.netlify.com/start](https://app.netlify.com/start), sign in with GitHub and pick the `veyl` repository.
+2. **Branch to deploy:** `claude/vibrant-maxwell-8z3zjd`. Leave the build settings alone; `netlify.toml` fills them in.
+3. Add these environment variables, then deploy:
+   - `JARVIS_PASSWORD`: your choice, 12 or more characters
+   - `GROQ_API_KEY`, `FISH_API_KEY`, `FISH_MODEL_ID`
+4. Open the `https://….netlify.app` address on your phone, enter the password and allow the microphone.
+5. Add it to your home screen: Share > Add to Home Screen on iPhone, menu > Install app on Android.
+
+After changing a variable on Netlify, trigger a new deploy. Goals, conversation and the Google sign-in are kept in Netlify Blobs, private to your site.
+
+For Gmail and Calendar, also add `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, and add `https://your-site.netlify.app/auth/google/callback` to the Google client's redirect URIs.
+
+GitHub Pages can't run this. On any other Node host, set `HOST=0.0.0.0`, `PUBLIC_URL` (https), `JARVIS_PASSWORD`, and `DATA_DIR` on a disk that is kept.
 
 ## Tests
 

@@ -5,7 +5,10 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { createApp } from '../server.js';
+import { Assistant } from '../lib/assistant.js';
 import { Goals } from '../lib/goals.js';
+import { createHandler } from '../lib/handler.js';
+import { BlobStore, FileStore } from '../lib/store.js';
 import { buildMail } from '../lib/google.js';
 import { split } from '../public/audio.js';
 import { envFor, startMock, toolCall } from './mock.js';
@@ -44,11 +47,34 @@ test('rejects cross-site posts, unknown hosts and path traversal; never leaks ke
 
 test('refuses to go online without a password, and enforces it', async () => {
   assert.throws(() => createApp({ HOST: '0.0.0.0', PUBLIC_URL: 'https://x.example', DATA_DIR: dir }), /JARVIS_PASSWORD/);
-  const port = PORT + 1, url = `http://localhost:${port}`, a = createApp({ HOST: '0.0.0.0', PORT: port, PUBLIC_URL: url, JARVIS_PASSWORD: 'correct horse battery', DATA_DIR: dir });
-  await new Promise(r => a.server.listen(port, r));
-  const go = pw => fetch(url + '/api/status', { headers: pw ? { authorization: 'Basic ' + btoa('me:' + pw) } : {} }).then(r => r.status);
-  assert.deepEqual([await go(), await go('wrong'), await go('correct horse battery')], [401, 401, 200]);
-  a.server.close(); a.server.closeAllConnections();
+  const url = 'https://x.example', open = JARVIS_PASSWORD => createHandler({ JARVIS_PASSWORD }, new FileStore(fs.mkdtempSync(path.join(os.tmpdir(), 'jarvis-'))), { publicUrl: url, needPassword: true });
+  const login = (h, password) => h(new Request(url + '/api/login', { method: 'POST', headers: { 'x-jarvis': '1' }, body: JSON.stringify({ password }) }));
+  const status = async (h, cookie) => (await h(new Request(url + '/api/status', { headers: { cookie } }))).status;
+  for (const weak of ['', 'short']) { const h = open(weak); assert.equal(await status(h, ''), 401); assert.equal((await login(h, weak)).status, 503); }
+  const h = open(' correct horse battery\n');
+  assert.equal((await login(h, 'wrong')).status, 401);
+  const set = (await login(h, 'correct horse battery')).headers.get('set-cookie'), cookie = set.split(';')[0];
+  assert.match(set, /HttpOnly; SameSite=Lax; Secure/);
+  assert.deepEqual([await status(h, cookie), await status(h, ''), await status(h, 'jarvis=9999999999999.forged')], [200, 401, 401]);
+  assert.equal(await status(open('some other password'), cookie), 401);
+  for (let i = 0; i < 19; i++) await login(h, 'wrong');
+  assert.equal((await login(h, 'correct horse battery')).status, 429);
+});
+
+test('two servers sharing storage never lose or repeat a change', async () => {
+  // Same rules as Netlify Blobs: a conditional write fails if someone else got there first
+  const blobs = new Map(); let n = 0; const nap = () => new Promise(r => setTimeout(r, Math.random() * 3));
+  const fake = {
+    async get(k) { await nap(); return blobs.has(k) ? JSON.parse(blobs.get(k).v) : null; },
+    async getWithMetadata(k) { await nap(); const b = blobs.get(k); return b ? { data: JSON.parse(b.v), etag: b.etag } : null; },
+    async setJSON(k, v, o) { await nap(); const b = blobs.get(k); if (o.onlyIfNew ? b : b?.etag !== o.onlyIfMatch) return { modified: false }; blobs.set(k, { v: JSON.stringify(v), etag: String(++n) }); return { modified: true }; },
+  };
+  const [a, b] = [new Goals(new BlobStore(fake)), new Goals(new BlobStore(fake))];
+  await Promise.all([a.add('one'), b.add('two'), a.add('three')]);
+  assert.equal((await a.view()).goals.length, 7);
+  await new BlobStore(fake).update('pending', p => { Object.assign(p, { id: 'x', name: 'delete_goal', args: { id: 'start-0' }, at: Date.now() }); });
+  const r = await Promise.allSettled([a, b].map(goals => new Assistant({ goals, store: new BlobStore(fake) }).decide('x', true)));
+  assert.deepEqual(r.map(x => x.status).sort(), ['fulfilled', 'rejected']);
 });
 
 test('speech to text and text to speech reach the right models', async () => {
@@ -115,17 +141,19 @@ test('calendar events need approval and get the right end time', async () => {
   assert.equal(JSON.parse(sent('/events')[0].body).end.dateTime, '2027-01-01T00:30:00');
 });
 
-test('goals reset per period and the streak counts days', () => {
+test('goals reset per period and the streak counts days', async () => {
   let day = '2026-12-26'; // Saturday
-  const store = { data: { goals: [], activeDays: ['2026-12-24', '2026-12-25'] }, save() {} }, g = new Goals(store, () => day);
-  const d = g.add('d', 'daily'), w = g.add('w', 'weekly'), m = g.add('m', 'monthly');
-  assert.equal(g.streak(), 2);
-  for (const x of [d, w, m]) g.setDone(x.id, true);
-  assert.equal(g.streak(), 3);
-  const done = () => g.view().goals.map(x => x.done);
-  day = '2026-12-27'; assert.deepEqual(done(), [false, true, true]);
-  day = '2026-12-28'; assert.deepEqual(done(), [false, false, true]); assert.equal(g.streak(), 0);
-  day = '2027-01-01'; assert.deepEqual(done(), [false, false, false]);
+  const store = new FileStore(fs.mkdtempSync(path.join(os.tmpdir(), 'jarvis-')));
+  await store.update('goals', d => { d.goals = []; d.activeDays = ['2026-12-24', '2026-12-25']; });
+  const g = new Goals(store, () => day), streak = async () => (await g.view()).streak;
+  const made = [await g.add('d', 'daily'), await g.add('w', 'weekly'), await g.add('m', 'monthly')];
+  assert.equal(await streak(), 2);
+  for (const x of made) await g.setDone(x.id, true);
+  assert.equal(await streak(), 3);
+  const done = async () => (await g.view()).goals.map(x => x.done);
+  day = '2026-12-27'; assert.deepEqual(await done(), [false, true, true]);
+  day = '2026-12-28'; assert.deepEqual(await done(), [false, false, true]); assert.equal(await streak(), 0);
+  day = '2027-01-01'; assert.deepEqual(await done(), [false, false, false]);
 });
 
 test('speech is split without losing words', () => {

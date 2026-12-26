@@ -28,6 +28,7 @@ async function api(path, data, opts = {}) {
     setOnline(false);
     throw new Error('No connection to the JARVIS server.');
   }
+  if (r.status === 401) { location.replace('/login.html' + location.hash); throw new Error('Please log in again.'); }
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `Server error ${r.status}`);
   return opts.raw ? r.arrayBuffer() : r.json();
 }
@@ -100,7 +101,7 @@ async function answer(text, my, signal, voice) {
   await reply(r.reply, my, voice && handsFree);
 }
 function listen() {
-  if (!status.groq) return fail('Add GROQ_API_KEY to jarvis/.env and restart the server.');
+  if (!status.groq) return fail('Add GROQ_API_KEY to your settings.');
   return run(async (my, signal) => {
     setActivity('listening');
     const clip = await sound.listen();
@@ -232,12 +233,12 @@ const sheets = {
   },
   settings() {
     const row = (name, state) => el('div', { className: 'item' }, el('span', { textContent: name }), el('small', { textContent: state }));
-    const g = { connected: `Connected${status.account ? ': ' + status.account : ''}`, ready: 'Not connected', missing: 'Needs GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in .env' }[status.google] || 'Unknown';
+    const g = { connected: `Connected${status.account ? ': ' + status.account : ''}`, ready: 'Not connected', missing: 'Needs GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET' }[status.google] || 'Unknown';
     sheet('settings', 'Settings',
       toggle('Hands-free: keep listening after each spoken reply', handsFree, v => { handsFree = v; saved('handsfree', v ? '1' : '0'); }),
       toggle('Mute voice', sound.muted, setMuted),
-      row('Speech recognition and replies (Groq)', status.groq ? 'Key added' : 'Needs GROQ_API_KEY in .env'),
-      row('Voice (Fish Audio)', status.fish ? 'Key added' : 'Needs FISH_API_KEY and FISH_MODEL_ID in .env'),
+      row('Speech recognition and replies (Groq)', status.groq ? 'Key added' : 'Needs GROQ_API_KEY'),
+      row('Voice (Fish Audio)', status.fish ? 'Key added' : 'Needs FISH_API_KEY and FISH_MODEL_ID'),
       row('Gmail and Calendar', g),
       ...(status.google === 'ready' ? [button('Connect Google', async () => { try { location.href = (await api('/api/google/connect', {})).url; } catch (e) { toast(e.message); } })] : []),
       ...(status.google === 'connected' ? [button('Disconnect Google', async () => { try { await api('/api/google/disconnect', {}); await refresh(); sheets.settings(); } catch (e) { toast(e.message); } })] : []),
@@ -269,6 +270,7 @@ $$('.ask').forEach(f => f.addEventListener('submit', e => { e.preventDefault(); 
 addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#sheet').open && activity !== 'idle') stopAll(); });
 addEventListener('offline', () => setOnline(false));
 addEventListener('online', loadStatus);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !booting) refresh(); });
 
 /* ---------- start ---------- */
 async function start() {

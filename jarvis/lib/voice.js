@@ -1,7 +1,7 @@
 import { UserError, call } from './util.js';
 
 const fail = (name, r, detail) => {
-  if (r.status === 401 || r.status === 403) return new UserError(`${name} rejected the key. Check it in .env and restart.`, 502);
+  if (r.status === 401 || r.status === 403) return new UserError(`${name} rejected the key. Check it in your settings.`, 502);
   if (r.status === 429) return new UserError(`${name} rate limit reached. Try again in a moment.`, 502);
   return new UserError(`${name} error ${r.status}${detail ? ': ' + String(detail).slice(0, 160) : ''}`, 502);
 };
@@ -11,7 +11,7 @@ export class Groq {
     this.key = env.GROQ_API_KEY; this.base = env.GROQ_BASE_URL || 'https://api.groq.com/openai/v1';
     this.chatModel = env.GROQ_CHAT_MODEL || 'openai/gpt-oss-120b'; this.sttModel = env.GROQ_STT_MODEL || 'whisper-large-v3-turbo';
   }
-  need() { if (!this.key) throw new UserError('Add GROQ_API_KEY to .env and restart.', 503); }
+  need() { if (!this.key) throw new UserError('Add GROQ_API_KEY to your settings.', 503); }
 
   async transcribe(audio, type) {
     this.need();
@@ -49,7 +49,7 @@ export class Fish {
   }
   get configured() { return !!(this.key && this.voice); }
   async speak(text) {
-    if (!this.configured) throw new UserError('Add FISH_API_KEY and FISH_MODEL_ID to .env and restart.', 503);
+    if (!this.configured) throw new UserError('Add FISH_API_KEY and FISH_MODEL_ID to your settings.', 503);
     const r = await call('Fish Audio', this.base + '/v1/tts', {
       method: 'POST', headers: { authorization: `Bearer ${this.key}`, 'content-type': 'application/json', model: this.model },
       body: JSON.stringify({ text, reference_id: this.voice, format: 'mp3', mp3_bitrate: 128, latency: 'balanced' }),

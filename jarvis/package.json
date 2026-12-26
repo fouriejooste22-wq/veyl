@@ -5,6 +5,9 @@
   "engines": { "node": ">=22" },
   "scripts": {
     "start": "node server.js",
-    "test": "node --test test/server.test.js"
+    "test": "node --test --test-timeout=20000 --test-force-exit test/server.test.js"
+  },
+  "dependencies": {
+    "@netlify/blobs": "^11.1.15"
   }
 }

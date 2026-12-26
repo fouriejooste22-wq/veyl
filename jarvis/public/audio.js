@@ -21,8 +21,12 @@ class Meter {
 export class Sound {
   constructor() { this.muted = false; this.job = 0; }
 
+  /** iPhone: ignore the silent switch, and use the loudspeaker except while recording. */
+  route(type) { if (navigator.audioSession) navigator.audioSession.type = type; }
+
   /** Must run inside a tap or key press so browsers allow playback. */
   unlock() {
+    this.route('playback');
     if (!this.ctx) {
       this.ctx = new (window.AudioContext || window.webkitAudioContext)();
       this.out = new Meter(this.ctx); this.out.node.connect(this.ctx.destination);
@@ -38,6 +42,7 @@ export class Sound {
     if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) throw new Error('This browser can\'t record here. Use Chrome, Edge or Safari on https or localhost.');
     const job = this.recJob = {};
     let stream;
+    this.route('play-and-record');
     try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
     catch (e) {
       if (this.recJob !== job) return null;
@@ -60,7 +65,7 @@ export class Sound {
       }, 50);
       this.stopRec = k => { keep = k; if (rec.state !== 'inactive') rec.stop(); };
       rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
-      const clean = () => { clearInterval(timer); stream.getTracks().forEach(t => t.stop()); src.disconnect(); if (this.in === meter) this.in = null; this.stopRec = null; };
+      const clean = () => { clearInterval(timer); stream.getTracks().forEach(t => t.stop()); src.disconnect(); if (this.in === meter) this.in = null; this.stopRec = null; this.route('playback'); };
       rec.onerror = () => { clean(); reject(new Error('Recording failed.')); };
       rec.onstop = () => { clean(); resolve(keep && spoke >= 100 ? new Blob(chunks, { type: rec.mimeType || type }) : null); };
       rec.start(250);

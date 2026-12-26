@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#050200">
+  <meta name="apple-mobile-web-app-title" content="JARVIS">
+  <title>J.A.R.V.I.S.</title>
+  <link rel="icon" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <style>
+    body{margin:0;min-height:100dvh;display:grid;place-items:center;background:#050200;color:#efebe7;font:16px/1.4 system-ui,sans-serif}
+    form{display:grid;gap:14px;width:min(88vw,320px);text-align:center}
+    img{width:128px;height:128px;border-radius:50%;margin:0 auto}
+    input,button{font:inherit;min-height:48px;border-radius:10px;border:1px solid #c9690f;padding:0 14px}
+    input{background:#120700;color:inherit}button{background:#b85a00;color:#fff;font-weight:600}
+    :focus-visible{outline:2px solid #ffd9a0;outline-offset:2px}p{margin:0;min-height:1.4em;color:#ff8a70}
+  </style>
+</head>
+<body>
+  <form>
+    <img src="icon-192.png" alt="">
+    <input type="text" name="username" value="jarvis" autocomplete="username" hidden>
+    <input type="password" name="password" aria-label="Password" placeholder="Password" autocomplete="current-password" required autofocus>
+    <button>Unlock</button>
+    <p role="alert"></p>
+  </form>
+  <script type="module" src="login.js"></script>
+</body>
+</html>

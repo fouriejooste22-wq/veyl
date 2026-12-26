@@ -35,16 +35,18 @@ export class Google {
     this.id = env.GOOGLE_CLIENT_ID; this.secret = env.GOOGLE_CLIENT_SECRET;
     this.store = store; this.redirect = `${publicUrl}/auth/google/callback`;
     this.api = env.GOOGLE_BASE_URL || ''; // tests only
-    this.flow = null;
   }
   get configured() { return !!(this.id && this.secret); }
-  get connected() { return this.configured && !!this.store.data.refresh_token; }
-  get email() { return this.store.data.email || ''; }
+  /** Sign-in data, read once per request. */
+  session() { return this.loaded ||= this.store.read('google'); }
+  async connected() { return this.configured && !!(await this.session()).refresh_token; }
+  async status() { return { google: await this.connected() ? 'connected' : this.configured ? 'ready' : 'missing', account: (await this.session()).email || '' }; }
+  async need() { if (!await this.connected()) throw new UserError('Google is not connected. Connect it in Settings.', 409); }
 
-  startUrl() {
-    if (!this.configured) throw new UserError('Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET to .env first. The README has the steps.');
+  async startUrl() {
+    if (!this.configured) throw new UserError('Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET to your settings first. The README has the steps.');
     const verifier = randomBytes(32).toString('base64url'), state = randomBytes(24).toString('base64url');
-    this.flow = { verifier, state, at: Date.now() };
+    await this.store.update('flow', f => { Object.assign(f, { verifier, state, at: Date.now() }); });
     return 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({
       client_id: this.id, redirect_uri: this.redirect, response_type: 'code', scope: SCOPES.join(' '), state,
       access_type: 'offline', prompt: 'consent', code_challenge_method: 'S256',
@@ -53,16 +55,19 @@ export class Google {
   }
 
   async finish(query) {
-    const flow = this.flow; this.flow = null;
-    if (!flow || query.get('state') !== flow.state || Date.now() - flow.at > 10 * 60e3) throw new UserError('That Google sign-in expired. Start again from Settings.');
+    const flow = await this.store.update('flow', f => {
+      const { ...copy } = f;
+      if (!f.state || query.get('state') !== f.state || Date.now() - f.at > 10 * 60e3) throw new UserError('That Google sign-in expired. Start again from Settings.');
+      delete f.state; delete f.verifier; // works once
+      return copy;
+    });
     if (query.get('error')) throw new UserError('Google sign-in was cancelled.');
     const t = await this.token({ grant_type: 'authorization_code', code: query.get('code') || '', redirect_uri: this.redirect, code_verifier: flow.verifier });
     const granted = (t.scope || '').split(' ');
     if (SCOPES.slice(2).some(s => !granted.includes(s))) throw new UserError('Google access was only partly granted. Connect again and tick every box.');
     let email = '';
     try { email = JSON.parse(Buffer.from(t.id_token.split('.')[1], 'base64url')).email; } catch { /* only used for links */ }
-    this.store.data = { refresh_token: t.refresh_token, access_token: t.access_token, expires: Date.now() + t.expires_in * 1000, email };
-    this.store.save();
+    await this.save({ refresh_token: t.refresh_token, access_token: t.access_token, expires: Date.now() + t.expires_in * 1000, email });
   }
 
   async token(params) {
@@ -71,29 +76,38 @@ export class Google {
     }, 15000);
     const j = await r.json().catch(() => ({}));
     if (!r.ok) {
-      if (j.error === 'invalid_grant' && params.grant_type === 'refresh_token') this.forget();
+      if (j.error === 'invalid_grant' && params.grant_type === 'refresh_token') await this.save({});
       throw new UserError(j.error === 'invalid_grant' ? 'Your Google sign-in expired. Connect again in Settings.' : `Google sign-in failed (${j.error || r.status}).`, 502);
     }
     return j;
   }
 
-  forget() { this.store.data = {}; this.store.save(); }
+  async save(session) {
+    this.loaded = Promise.resolve(session);
+    await this.store.update('google', d => { for (const k in d) delete d[k]; Object.assign(d, session); });
+  }
 
   async disconnect() {
-    const token = this.store.data.refresh_token;
-    this.forget();
+    const token = (await this.session()).refresh_token;
+    await this.save({});
     if (token) await call('Google', (this.api || 'https://oauth2.googleapis.com') + '/revoke', { method: 'POST', body: new URLSearchParams({ token }) }, 10000).catch(() => {});
   }
 
-  async req(url, opts = {}) {
-    if (!this.connected) throw new UserError('Google is not connected. Connect it in Settings.', 409);
-    const d = this.store.data;
-    if (Date.now() > d.expires - 60e3) {
+  /** A valid access token. Parallel calls share one refresh. */
+  access() {
+    return this.pass ||= (async () => {
+      const d = await this.session();
+      if (Date.now() < d.expires - 60e3) return d.access_token;
       const t = await this.token({ grant_type: 'refresh_token', refresh_token: d.refresh_token });
-      Object.assign(d, { access_token: t.access_token, expires: Date.now() + t.expires_in * 1000 });
-      this.store.save();
-    }
-    const r = await call('Google', url, { ...opts, headers: { ...opts.headers, authorization: `Bearer ${d.access_token}` } }, 15000);
+      await this.save({ ...d, access_token: t.access_token, expires: Date.now() + t.expires_in * 1000 });
+      return t.access_token;
+    })();
+  }
+
+  async req(url, opts = {}) {
+    await this.need();
+    const token = await this.access();
+    const r = await call('Google', url, { ...opts, headers: { ...opts.headers, authorization: `Bearer ${token}` } }, 15000);
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new UserError(`Google said: ${j.error?.message || r.status}`, 502);
     return j;
@@ -108,7 +122,7 @@ export class Google {
       const m = await this.gmail(`messages/${encodeURIComponent(id)}?format=metadata&metadataHeaders=From&metadataHeaders=Subject`);
       return { id, threadId: m.threadId, from: senderName(header(m, 'from')), subject: header(m, 'subject') || '(no subject)', at: Number(m.internalDate) };
     }));
-    return { unread: label.messagesUnread || 0, emails, account: this.email };
+    return { unread: label.messagesUnread || 0, emails, account: (await this.session()).email || '' };
   }
   async read(id) {
     const m = await this.gmail(`messages/${encodeURIComponent(id)}?format=full`);
